@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>待辦清單</title>
+<style>
+:root{color-scheme:light dark}
+body{margin:0;padding:16px;font:16px/1.6 sans-serif;background:#fff;color:#222}
+input,button{font:inherit;min-height:44px;padding:0 12px;max-width:100%}
+button{background:#0b57d0;color:#fff;border:0;border-radius:6px}
+@media(prefers-color-scheme:dark){body{background:#181818;color:#eee}}
+</style>
+</head>
+<body>
+<main>
+<h1>待辦清單</h1>
+<label>要做什麼 <input id="what"></label>
+<button id="add" type="button">新增</button>
+<ul id="list"></ul>
+</main>
+<script>
+document.getElementById('add').addEventListener('click', () => {
+  const li = document.createElement('li');
+  li.textContent = document.getElementById('what').value;
+  document.getElementById('list').append(li);
+});
+</script>
+</body>
+</html>

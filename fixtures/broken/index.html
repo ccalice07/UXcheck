@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- 故意埋了 6 個問題，用來驗收 UXcheck。數字對應 tests/e2e/fixtures.test.mjs。 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>壞掉的待辦清單</title>
+<style>
+body{margin:0;padding:16px;font:16px/1.6 sans-serif;background:#fff;color:#222}
+input,button{font:inherit;min-height:44px;padding:0 12px}
+.faint{color:#bbb}
+.wide{width:600px;background:#eee}
+</style>
+</head>
+<body>
+<main>
+<h1>待辦清單</h1>
+<p class="faint">1. 這行字的對比太低</p>
+<p>2. 沒有標籤的欄位 <input id="what"></p>
+<div class="wide">3. 這一塊比手機螢幕還寬</div>
+<button id="share" type="button">4. 分享（按了沒反應）</button>
+<button id="add" type="button">5. 新增（會丟出程式錯誤）</button>
+<ul id="list"></ul>
+</main>
+<script>
+document.getElementById('add').addEventListener('click', () => {
+  document.getElementById('lst').append('x'); // 6. id 打錯，待辦永遠不會出現，流程中斷
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+name: UXcheck
+description: 從使用者角度檢查網頁：流程、無障礙、排版、速度
+inputs:
+  config:
+    description: 設定檔路徑
+    default: uxcheck.yml
+  only:
+    description: 只跑部分檢查（flows,axe,layout,lighthouse），留空代表全部
+    default: ""
+  report-name:
+    description: 報告在 Artifacts 裡的名稱，同一次執行用多次時要不同
+    default: uxcheck-report
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - name: 安裝 UXcheck
+      shell: bash
+      run: |
+        cd "$GITHUB_ACTION_PATH"
+        npm ci --omit=dev --no-audit --no-fund
+        npx playwright install --with-deps chromium
+    - name: 執行檢查
+      shell: bash
+      env:
+        CONFIG: ${{ inputs.config }}
+        ONLY: ${{ inputs.only }}
+        OUT: ${{ runner.temp }}/${{ inputs.report-name }}
+      run: |
+        code=0
+        node "$GITHUB_ACTION_PATH/bin/uxcheck.mjs" run --config "$CONFIG" --out "$OUT" ${ONLY:+--only "$ONLY"} || code=$?
+        if [ -f "$OUT/summary.md" ]; then cat "$OUT/summary.md" >> "$GITHUB_STEP_SUMMARY"; fi
+        if [ "$code" = 2 ]; then echo "::error::UXcheck 沒有跑完，這是檢查工具或設定的問題，不代表產品壞掉"; fi
+        exit "$code"
+    - name: 上傳報告
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.report-name }}
+        path: ${{ runner.temp }}/${{ inputs.report-name }}
+        if-no-files-found: ignore
+        retention-days: 14
+    - name: 在 PR 留言
+      if: always() && github.event_name == 'pull_request'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+        SUMMARY: ${{ runner.temp }}/${{ inputs.report-name }}/summary.md
+        MARK: "<!-- ${{ inputs.report-name }} -->"
+      run: |
+        [ -f "$SUMMARY" ] || exit 0
+        printf '\n%s\n' "$MARK" >> "$SUMMARY"
+        # 更新同一則留言，不要每次提交都多一則
+        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[] | select(.body | contains(env.MARK)) | .id][0] // empty") || id=""
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$SUMMARY" --silent
+        else
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@"$SUMMARY" --silent
+        fi || echo "::warning::無法留言，workflow 需要 pull-requests: write 權限"

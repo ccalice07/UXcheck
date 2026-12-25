@@ -1,0 +1,64 @@
+// 排版規則：在幾種寬度下，畫面會不會左右滑動、文字會不會被切掉。
+import { finding } from '../findings.mjs';
+import { settle, shot } from '../browser.mjs';
+
+export async function runLayout(page, label, config) {
+  const out = [];
+  for (const width of config.widths) {
+    await page.setViewportSize({ width, height: config.viewport.height });
+    await settle(page);
+    const { overflow, cut } = await page.evaluate(measure);
+    const contexts = [`${width}px`];
+    if (overflow) {
+      const main = width === config.viewport.width;
+      out.push(finding({
+        // 主要寬度和其他寬度分開記，窄螢幕的舊問題才不會掩蓋主要寬度的新問題。
+        rule: main ? 'overflow-main' : 'overflow-other', page: label, selector: overflow.culprits[0] ?? '', category: 'layout', severity: main ? 'serious' : 'moderate',
+        level: main ? 'fail' : 'warn', contexts, message: '內容比螢幕寬，整個畫面會左右晃動',
+        fix: '檢查固定寬度的元素，改用 max-width: 100% 或讓它換行',
+        evidence: { detail: `在 ${width}px 寬時超出 ${overflow.by}px，可能的元素：${overflow.culprits.join('、') || '不明'}`, image: await shot(page) },
+      }));
+    }
+    for (const c of cut) {
+      out.push(finding({
+        rule: 'text-cut', page: label, selector: c.selector, category: 'layout', severity: 'minor', contexts,
+        message: `文字被切掉，看不到完整內容：「${c.text}」`, fix: '讓文字換行，或提供看完整內容的方式',
+      }));
+    }
+  }
+  await page.setViewportSize(config.viewport);
+  return out;
+}
+
+// 在頁面裡執行，不能引用外部變數。
+function measure() {
+  const selectorOf = (el) => {
+    const parts = [];
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      if (n.id) { parts.unshift('#' + CSS.escape(n.id)); break; }
+      const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [n];
+      parts.unshift(n.tagName.toLowerCase() + (same.length > 1 ? `:nth-of-type(${same.indexOf(n) + 1})` : ''));
+    }
+    return parts.join(' > ') || 'body';
+  };
+  const visible = (el, r) => r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
+  const vw = document.documentElement.clientWidth;
+  const by = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - vw;
+  const all = [...document.body.querySelectorAll('*')];
+  let overflow = null;
+  if (by > 1) {
+    const clipped = (el) => {
+      for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (getComputedStyle(p).overflowX !== 'visible') return true;
+      return false;
+    };
+    const wide = all.filter((el) => { const r = el.getBoundingClientRect(); return visible(el, r) && r.right > vw + 1 && !clipped(el); });
+    // 只列最內層的元素，外層多半是被它撐開的。
+    overflow = { by, culprits: wide.filter((el) => !wide.some((o) => o !== el && el.contains(o))).slice(0, 3).map(selectorOf) };
+  }
+  const cut = all.filter((el) => {
+    if (!visible(el, el.getBoundingClientRect()) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return false;
+    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+    return hasText && el.clientWidth > 1 && ['hidden', 'clip'].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1;
+  }).slice(0, 20).map((el) => ({ selector: selectorOf(el), text: el.textContent.trim().slice(0, 30) }));
+  return { overflow, cut };
+}

@@ -1,0 +1,24 @@
+{
+  "name": "uxcheck",
+  "version": "0.1.0",
+  "private": true,
+  "description": "從使用者角度自動檢查產品體驗：流程、無障礙、排版、速度，產出單一報告",
+  "type": "module",
+  "bin": {
+    "uxcheck": "bin/uxcheck.mjs"
+  },
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:e2e": "node --test --test-timeout=300000 tests/e2e/*.test.mjs"
+  },
+  "dependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "lighthouse": "13.9.1",
+    "playwright": "1.63.0",
+    "yaml": "2.9.1"
+  }
+}

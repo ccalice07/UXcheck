@@ -1,0 +1,38 @@
+name: test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+  # 像其他專案一樣使用這個 action：正常的網頁要通過，壞掉的要被擋下。
+  action:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./
+        with:
+          config: fixtures/good/uxcheck.yml
+          report-name: report-good
+      - id: broken
+        uses: ./
+        continue-on-error: true
+        with:
+          config: fixtures/broken/uxcheck.yml
+          report-name: report-broken
+      - name: 壞掉的網頁必須被擋下
+        env:
+          OUTCOME: ${{ steps.broken.outcome }}
+        run: test "$OUTCOME" = failure && grep -q '"exitCode": 1' "$RUNNER_TEMP/report-broken/results.json"

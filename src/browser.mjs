@@ -1,0 +1,57 @@
+// 開一個乾淨的使用者環境：固定語言、時區、時間，並記下頁面發生的錯誤。
+import { finding } from './findings.mjs';
+
+export async function openVisitor(browser, config, server, { colorScheme = config.colorSchemes[0], label } = {}) {
+  const context = await browser.newContext({
+    viewport: config.viewport, locale: config.locale, timezoneId: config.timezone,
+    colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block',
+  });
+  context.setDefaultTimeout(5000);
+  if (config.clock) await context.clock.setFixedTime(new Date(config.clock));
+  if (config.blockExternal) {
+    await context.route((url) => /^https?:$/.test(url.protocol) && url.origin !== new URL(server.origin).origin, (r) => r.abort());
+  }
+  const page = await context.newPage();
+  const problems = [];
+  page.on('pageerror', (e) => problems.push(finding({
+    rule: 'uncaught-error', page: label, selector: clean(e.message), category: 'error', severity: 'critical', level: 'fail', alwaysFail: true,
+    message: `程式錯誤沒有被處理：${clean(e.message)}`, evidence: { detail: (e.stack ?? '').split('\n').slice(0, 4).join('\n').replaceAll(server.origin, '') },
+  })));
+  page.on('response', (r) => {
+    const url = new URL(r.url());
+    if (r.status() < 400 || url.origin !== new URL(server.origin).origin || url.pathname === '/favicon.ico') return;
+    problems.push(finding({
+      rule: 'http-error', page: label, selector: url.pathname, category: 'error', severity: 'serious', level: 'warn',
+      message: `載入失敗（HTTP ${r.status()}）：${url.pathname}`,
+    }));
+  });
+  /** 有些產品會自己接住錯誤並寫進 localStorage；畫面看似正常，其實功能已經壞了。 */
+  const collect = async () => {
+    if (!config.errorStorageKey) return problems;
+    const logged = await page.evaluate((key) => {
+      try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v : [v]; } catch { return []; }
+    }, config.errorStorageKey).catch(() => []);
+    return problems.concat(logged.map((e) => {
+      const text = typeof e === 'string' ? e : [e.where, e.error ?? e.message].filter(Boolean).join('：');
+      return finding({
+        rule: 'logged-error', page: label, selector: text, category: 'error', severity: 'serious', level: 'fail', alwaysFail: true,
+        message: `產品自己記錄了一個錯誤：${text}`,
+      });
+    }));
+  };
+  return { context, page, collect };
+}
+
+export const clean = (s) => String(s).replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0].trim();
+
+/** 等畫面停止變動（最多 maxMs），比固定等待快也比較穩。 */
+export const settle = (page, quietMs = 250, maxMs = 4000) => page.evaluate(([quiet, max]) => new Promise((done) => {
+  let timer;
+  const finish = () => { observer.disconnect(); clearTimeout(timer); clearTimeout(limit); done(); };
+  const observer = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(finish, quiet); });
+  const limit = setTimeout(finish, max);
+  observer.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  timer = setTimeout(finish, quiet);
+}), [quietMs, maxMs]).catch(() => {}); // 換頁會中斷 evaluate，下一步會自己等
+
+export const shot = async (page, options = {}) => (await page.screenshot({ type: 'jpeg', quality: 60, ...options })).toString('base64');
