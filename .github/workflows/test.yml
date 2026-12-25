@@ -35,4 +35,5 @@ jobs:
       - name: 壞掉的網頁必須被擋下
         env:
           OUTCOME: ${{ steps.broken.outcome }}
-        run: test "$OUTCOME" = failure && grep -q '"exitCode": 1' "$RUNNER_TEMP/report-broken/results.json"
+        run: |
+          test "$OUTCOME" = failure && grep -q '"exitCode": 1' "$RUNNER_TEMP/report-broken/results.json"
