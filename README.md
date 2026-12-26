@@ -10,18 +10,74 @@
 | 卡關跡象 | 點了沒反應、操作次數超過預期 | 只提醒 |
 | 速度（Lighthouse，3 次取中位數） | 分數、主要內容出現時間、畫面跳動 | 只提醒 |
 
-## 在本機使用
+## 操作流程
 
-需要 Node 22.19 以上。
+專案已經接好 UXcheck 的話，照這裡做就好。還沒接的話，先看[第一次接到專案](#第一次接到專案)。
+
+### 1. 平常怎麼用
+
+1. 改好程式，推到新分支，在 GitHub 開 PR。
+2. 等 1 到 2 分鐘，UXcheck 會自動檢查，並在 PR 留言寫出結果。
+3. 有問題就修正，再推一次。它會自動重跑，並更新同一則留言。
+4. 通過後再合併。
+
+### 2. 看到結果怎麼辦
+
+| 留言開頭 | 意思 | 你要做的事 |
+|---|---|---|
+| ✅ 通過 | 沒有新的阻擋問題 | 可以合併。有「提醒」的話，有空再看 |
+| ❌ 有問題要先處理 | 使用者會遇到的問題 | 打開完整報告，照「怎麼修」修正後再推一次 |
+| ⚠️ 檢查沒有跑完 | 檢查工具或設定出錯，不代表產品壞掉 | 看「沒跑完的檢查」寫的原因，先不用改產品 |
+
+如果連留言都沒有，通常是設定檔寫錯。到 PR 的 **Checks** 點 **uxcheck**，錯誤訊息會指出是哪個欄位。
+
+### 3. 看完整報告（有截圖）
+
+1. 在 PR 的 **Checks** 點 **uxcheck**，再點 **Summary**。
+2. 捲到最下方的 **Artifacts**，下載 `uxcheck-report`。
+3. 解壓縮，用瀏覽器打開 `index.html`。
+
+報告會列出每個問題的位置、截圖和修法，也有每個使用者任務的逐步畫面。GitHub 只保留 14 天。
+
+### 4. 不改程式，也想檢查一次
+
+到專案的 **Actions** → 左邊的 **uxcheck** → **Run workflow**。workflow 檔要在預設分支上，才看得到這個按鈕。
+
+### 5. 在自己的電腦檢查
+
+需要 Node 22.19 以上。把 UXcheck 下載到專案旁邊，第一次先安裝：
 
 ```sh
-npm install && npx playwright install chromium     # 第一次
+git clone https://github.com/ccalice07/UXcheck.git
+cd UXcheck
+npm install
+npx playwright install chromium
+```
+
+之後每次只要執行這一行，把路徑換成你的專案：
+
+```sh
 node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml
 ```
 
-打開 `uxcheck-report/index.html` 看報告。結束代碼：`0` 通過、`1` 產品有問題、`2` 檢查工具或設定出錯。
+跑完後打開 `uxcheck-report/index.html`。結束代碼：`0` 通過、`1` 產品有問題、`2` 檢查工具或設定出錯。
 
-## 接到一個專案
+只想快速看其中幾項，可以加 `--only`，可用的有 `flows`、`axe`、`layout`、`lighthouse`：
+
+```sh
+node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml --only flows,layout
+```
+
+### 6. 產品改版時
+
+畫面或操作步驟變了，檢查也要跟著改，否則會誤報「使用者卡住」：
+
+- 操作步驟變了：改專案裡的流程檔，例如 `uxcheck/add-meal.mjs`。
+- 新增或移除頁面：改 `uxcheck.yml` 的 `pages`。
+
+和產品的修改放在同一個 PR，比較不會忘記。
+
+## 第一次接到專案
 
 1. 在專案根目錄新增 `uxcheck.yml`，可參考 [`examples/dailyrecord/uxcheck.yml`](examples/dailyrecord/uxcheck.yml)。
 
@@ -54,6 +110,8 @@ node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml
    `user` 有 `click`、`fill`、`select`、`press`、`see`；特殊情況可以用 Playwright 的 `page`。
 
 3. 複製 [workflow](examples/dailyrecord/.github/workflows/uxcheck.yml) 到專案的 `.github/workflows/`，推上去就會執行。範本用 `@v1` 固定版本，UXcheck 的 `main` 改動不會直接影響你的專案。
+
+4. 開一個 PR 確認。看到 UXcheck 的留言就完成了。沒有留言的話，請確認 workflow 有 `pull-requests: write` 權限。
 
 ## 只擋新增的問題
 
@@ -93,6 +151,15 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 | `blockExternal` | `false` | 擋掉所有對外連線 |
 | `errorStorageKey` | 無 | 產品把錯誤記在 localStorage 的哪個 key |
 | `lighthouse` | 80 分、2500 ms、0.1 | `minPerformance`、`maxLcpMs`、`maxCls`、`runs`、`path`；設 `false` 關閉 |
+
+## 常見問題
+
+| 狀況 | 原因和作法 |
+|---|---|
+| 「已經有程式在執行」 | `serve.url` 被其他程式占用，可能是之前沒關的開發伺服器。先關掉它；如果就是要檢查它，拿掉 `serve.command` |
+| 「Unable to resolve action」 | GitHub 讀不到 UXcheck。確認名稱和版本（`ccalice07/UXcheck@v1`）沒寫錯，而且 UXcheck 是公開的 |
+| 「不是完整檢查的結果」 | 基準線不接受用 `--only` 或舊版跑出來的 `results.json`，重跑一次完整檢查 |
+| 深色模式有問題卻沒抓到 | 產品可能只在打開時判斷深淺色，在設定加上 `reloadPerScheme: true` |
 
 ## 限制
 
