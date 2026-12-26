@@ -53,7 +53,7 @@ node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml
 
    `user` 有 `click`、`fill`、`select`、`press`、`see`；特殊情況可以用 Playwright 的 `page`。
 
-3. 複製 [workflow](examples/dailyrecord/.github/workflows/uxcheck.yml) 到專案的 `.github/workflows/`。UXcheck 是私有 repo，所以要先到它的 **Settings → Actions → General → Access** 開放給你的其他 repo。
+3. 複製 [workflow](examples/dailyrecord/.github/workflows/uxcheck.yml) 到專案的 `.github/workflows/`，推上去就會執行。
 
 ## 只擋新增的問題
 
