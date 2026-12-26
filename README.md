@@ -53,7 +53,7 @@ node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml
 
    `user` 有 `click`、`fill`、`select`、`press`、`see`；特殊情況可以用 Playwright 的 `page`。
 
-3. 複製 [workflow](examples/dailyrecord/.github/workflows/uxcheck.yml) 到專案的 `.github/workflows/`，推上去就會執行。
+3. 複製 [workflow](examples/dailyrecord/.github/workflows/uxcheck.yml) 到專案的 `.github/workflows/`，推上去就會執行。範本用 `@v1` 固定版本，UXcheck 的 `main` 改動不會直接影響你的專案。
 
 ## 只擋新增的問題
 
@@ -63,7 +63,7 @@ node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml
 node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 ```
 
-建議用 CI 的結果，不要用本機的：兩邊字型不同，排版結果可能不一樣。流程中斷和程式錯誤不能列入基準線。
+要用完整檢查的結果，加了 `--only` 的不能寫入。建議用 CI 的結果，不要用本機的：兩邊字型不同，排版結果可能不一樣。流程中斷和程式錯誤不能列入基準線。
 
 無障礙和排版問題也會比數量：同一排按鈕原本壞 1 個、現在壞 2 個，就算新問題。清單筆數會隨日期或資料變動的頁面，請用 `clock` 和固定的示範資料。
 
@@ -82,12 +82,14 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 
 | 欄位 | 預設 | 說明 |
 |---|---|---|
+| `serve.timeoutMs` | 60000 | 等 `serve.command` 啟動的時間 |
 | `serve.dir`、`serve.entry` | `.`、`index.html` | 靜態檔案位置 |
 | `serve.wrap` | 無 | 首頁缺少 doctype、viewport、lang 時補上外殼，例如 `{ lang: zh-Hant }` |
 | `serve.command`、`serve.url` | 無 | 用指令啟動，或直接檢查已經開著的網址。有 `command` 時，網址必須還沒被占用 |
 | `viewport`、`widths` | 390×844、`[320, 390, 768]` | 主要尺寸與額外檢查的寬度 |
 | `colorSchemes` | `[light, dark]` | 無障礙要檢查的外觀 |
 | `locale`、`timezone`、`clock` | `zh-TW`、`Asia/Taipei`、無 | `clock` 可固定時間，讓結果不隨日期改變 |
+| `reloadPerScheme` | `false` | 深淺色預設在同一頁切換；產品只在載入時判斷深淺色的話，設 `true` |
 | `blockExternal` | `false` | 擋掉所有對外連線 |
 | `errorStorageKey` | 無 | 產品把錯誤記在 localStorage 的哪個 key |
 | `lighthouse` | 80 分、2500 ms、0.1 | `minPerformance`、`maxLcpMs`、`maxCls`、`runs`、`path`；設 `false` 關閉 |

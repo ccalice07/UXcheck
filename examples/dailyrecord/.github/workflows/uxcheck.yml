@@ -17,4 +17,4 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: ccalice07/UXcheck@main
+      - uses: ccalice07/UXcheck@v1

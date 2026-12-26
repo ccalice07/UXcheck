@@ -12,6 +12,7 @@ const DEFAULTS = {
   locale: 'zh-TW',
   timezone: 'Asia/Taipei',
   clock: null,
+  reloadPerScheme: false,
   blockExternal: false,
   errorStorageKey: null,
   flows: [],
@@ -30,7 +31,7 @@ const listOf = ([what, ok], min = 0) => [`清單${min ? `（至少 ${min} 項）
 const number = (min, max = Infinity) => [max === Infinity ? `不小於 ${min} 的數字` : `${min} 到 ${max} 的數字`, (v) => Number.isFinite(v) && v >= min && v <= max];
 
 const FIELDS = {
-  name: text, locale: text, timezone: text, baseline: text, errorStorageKey: text, blockExternal: flag,
+  name: text, locale: text, timezone: text, baseline: text, errorStorageKey: text, blockExternal: flag, reloadPerScheme: flag,
   clock: ['看得懂的日期時間', (v) => !Number.isNaN(new Date(v).getTime())],
   widths: listOf(size, 1), colorSchemes: listOf(['light 或 dark', (v) => ['light', 'dark'].includes(v)], 1), flows: listOf(text),
   pages: listOf(['含有 name 和 path 的物件', isObject]),

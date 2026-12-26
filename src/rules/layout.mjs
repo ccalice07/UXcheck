@@ -55,10 +55,30 @@ function measure() {
     // 只列最內層的元素，外層多半是被它撐開的。
     overflow = { by, culprits: wide.filter((el) => !wide.some((o) => o !== el && el.contains(o))).slice(0, 3).map(selectorOf) };
   }
-  const cut = all.filter((el) => {
-    if (!visible(el, el.getBoundingClientRect()) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName)) return false;
-    const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
-    return hasText && el.clientWidth > 1 && ['hidden', 'clip'].includes(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1;
-  }).slice(0, 20).map((el) => ({ selector: selectorOf(el), text: el.textContent.trim().slice(0, 30) }));
+  // 離文字最近、會把它切掉的外框。遇到可以捲動的外框就不算，因為使用者捲得到。
+  const frameOf = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) {
+      const { overflowX: x, overflowY: y } = getComputedStyle(n);
+      if ([x, y].some((v) => v === 'auto' || v === 'scroll')) return null;
+      if ([x, y].some((v) => v === 'hidden' || v === 'clip')) return { n, r: n.getBoundingClientRect(), x: x !== 'visible', y: y !== 'visible' };
+    }
+    return null;
+  };
+  const isCut = (el) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'OPTION', 'SCRIPT', 'STYLE'].includes(el.tagName) || !visible(el, el.getBoundingClientRect())) return false;
+    const texts = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+    const frame = texts.length ? frameOf(el) : null;
+    if (!frame || frame.r.width <= 1 || frame.r.height <= 1) return false; // 1px 的外框是刻意只給報讀器的文字
+    if (frame.n === el && frame.x && el.scrollWidth > el.clientWidth + 1) return true;
+    const lines = texts.flatMap((n) => { const range = document.createRange(); range.selectNodeContents(n); return [...range.getClientRects()]; }).filter((r) => r.width > 0);
+    const { r: box } = frame;
+    // 完全在外框外的文字是刻意藏起來的（例如輪播的其他頁），只看露出一部分的。
+    const shown = lines.map((l) => ({
+      x: Math.min(l.right, box.right) - Math.max(l.left, box.left), y: (Math.min(l.bottom, box.bottom) - Math.max(l.top, box.top)) / l.height, w: l.width,
+    }));
+    if (!shown.some((s) => s.x > 1 && s.y > 0.1)) return false;
+    return (frame.x && shown.some((s) => s.x > 1 && s.x < s.w - 2)) || (frame.y && shown.some((s) => s.y < 0.6)); // 行高較小時文字本來就會超出一點，所以留餘裕
+  };
+  const cut = all.filter(isCut).slice(0, 20).map((el) => ({ selector: selectorOf(el), text: el.textContent.trim().slice(0, 30) }));
   return { overflow, cut };
 }

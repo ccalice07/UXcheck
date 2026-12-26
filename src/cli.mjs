@@ -40,6 +40,7 @@ async function inspect(config, checks, imports) {
           await guard(`頁面「${target.name}」`, async () => {
             const r = await scanPage(browser, config, server, target, checks);
             findings.push(...r.findings); out.pages[i] = r.page;
+            if (r.error) throw r.error;
             say(`  · 頁面：${target.name}`);
           });
         });
@@ -76,7 +77,8 @@ export async function runCommand(opts) {
   const config = loadConfig(opts.config);
   const baseline = readBaseline(path.resolve(config.root, config.baseline));
   say(`檢查 ${config.name}`);
-  const result = await inspect(config, pickChecks(opts.only), opts.import);
+  const checks = pickChecks(opts.only);
+  const result = await inspect(config, checks, opts.import);
   const verdict = judge(result.findings, baseline, result.toolErrors);
   const report = { name: config.name, at: new Date().toISOString(), ...result, ...verdict };
 
@@ -84,7 +86,7 @@ export async function runCommand(opts) {
   const write = (f, s) => fs.writeFileSync(path.join(opts.out, f), s);
   write('index.html', renderHtml(report));
   write('summary.md', renderSummary(report));
-  write('results.json', JSON.stringify({ name: report.name, at: report.at, exitCode: report.exitCode, speed: report.speed, toolErrors: report.toolErrors, findings: withoutImages(result.findings) }, null, 2));
+  write('results.json', JSON.stringify({ name: report.name, at: report.at, checks, exitCode: report.exitCode, speed: report.speed, toolErrors: report.toolErrors, findings: withoutImages(result.findings) }, null, 2));
 
   const [failures, warnings, known] = [verdict.failures, verdict.warnings, verdict.known].map(groupIssues);
   say(`\n需要處理 ${failures.length}　提醒 ${warnings.length}　已知 ${known.length}　工具錯誤 ${result.toolErrors.length}`);
@@ -99,7 +101,11 @@ export async function baselineCommand(opts) {
   const config = loadConfig(opts.config);
   const file = path.resolve(config.root, config.baseline);
   let result;
-  if (opts.from) result = JSON.parse(fs.readFileSync(opts.from, 'utf8'));
+  if (opts.from) {
+    result = JSON.parse(fs.readFileSync(opts.from, 'utf8'));
+    const missing = CHECKS.filter((c) => !result.checks?.includes(c));
+    if (missing.length) throw new Error(`${opts.from} 不是完整檢查的結果（缺少 ${missing.join('、')}），寫入會漏掉原本記住的問題。請不加 --only 重跑一次`);
+  }
   else {
     if (opts.only) throw new Error('baseline 必須跑完整檢查，否則會漏記其他問題');
     result = await inspect(config, CHECKS, []);

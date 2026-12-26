@@ -2,9 +2,10 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -70,13 +71,34 @@ async function startCommand({ command, url, timeoutMs = 60000 }, cwd) {
   let log = '', exited = false;
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log = (log + d).slice(-2000); });
   child.on('exit', () => { exited = true; });
-  const close = async () => { if (!exited) try { process.kill(-child.pid, 'SIGTERM'); } catch { /* 已經結束 */ } };
+  const gone = new Promise((done) => child.once('close', done)); // close 要等子孫程序也放開輸出，埠才真的空出來
+  // 子程序在自己的程序群組，按 Ctrl+C 傳不到它，所以要代為關閉，否則會一直占著埠。
+  const onSignal = (signal) => {
+    killTree(child, 'SIGTERM');
+    if (!process.listenerCount(signal)) process.exit(128 + os.constants.signals[signal]); // 瀏覽器開著時由它的處理函式收尾
+  };
+  for (const s of SIGNALS) process.once(s, onSignal);
+  const close = async () => {
+    for (const s of SIGNALS) process.off(s, onSignal);
+    killTree(child, 'SIGTERM');
+    const force = setTimeout(() => killTree(child, 'SIGKILL'), 3000);
+    await Promise.race([gone, new Promise((r) => setTimeout(r, 5000).unref())]);
+    clearTimeout(force);
+  };
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
-    if (exited) throw new Error(`啟動指令「${command}」提前結束：\n${log}`);
-    if (await fetch(url).then((r) => r.status < 500, () => false)) return { origin: url.replace(/\/$/, ''), close };
+    if (exited) { await close(); throw new Error(`啟動指令「${command}」提前結束：\n${log}`); }
+    // 期限用剩下的時間，不用固定秒數：開發伺服器第一次編譯常要好幾秒才回應。
+    if (await fetch(url, { signal: AbortSignal.timeout(Math.max(1, until - Date.now())) }).then((r) => r.status < 500, () => false)) return { origin: url.replace(/\/$/, ''), close };
     await new Promise((r) => setTimeout(r, 300));
   }
   await close();
   throw new Error(`等了 ${timeoutMs / 1000} 秒，${url} 仍打不開：\n${log}`);
+}
+
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+function killTree({ pid }, signal) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(pid), '/T', '/F']); // Windows 沒有程序群組
+  else try { process.kill(-pid, signal); } catch { /* 已經結束 */ }
 }

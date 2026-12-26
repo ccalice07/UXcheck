@@ -26,7 +26,6 @@ test('啟動指令正常時等到網址打得開，關閉後就連不上', async
   const s = await startServer(normalizeConfig({ serve: { command, url } }, root));
   assert.equal(await (await fetch(s.origin)).text(), 'ok');
   await s.close();
-  for (let i = 0; i < 50 && await fetch(url).then(() => true, () => false); i++) await new Promise((r) => setTimeout(r, 50));
   await assert.rejects(fetch(url));
 });
 
@@ -36,6 +35,14 @@ test('網址已被其他程式占用時直接報錯，不會檢查到別的產�
   t.after(() => { other.closeAllConnections(); other.close(); });
   const url = `http://127.0.0.1:${other.address().port}`;
   await assert.rejects(startServer(normalizeConfig({ serve: { command: 'sleep 5', url } }, root)), /已經有程式在執行/);
+});
+
+test('伺服器接了連線卻不回應時，時間到就放棄', async () => {
+  const url = `http://127.0.0.1:${await freePort()}`, began = Date.now();
+  const command = `node -e "require('http').createServer(() => {}).listen(${new URL(url).port}, '127.0.0.1')"`;
+  await assert.rejects(startServer(normalizeConfig({ serve: { command, url, timeoutMs: 1500 } }, root)), /仍打不開/);
+  assert.ok(Date.now() - began < 6000);
+  await assert.rejects(fetch(url));
 });
 
 function freePort() {
