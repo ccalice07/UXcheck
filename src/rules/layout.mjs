@@ -22,7 +22,7 @@ export async function runLayout(page, label, config) {
     for (const c of cut) {
       out.push(finding({
         rule: 'text-cut', page: label, selector: c.selector, category: 'layout', severity: 'minor', contexts,
-        message: `文字被切掉，看不到完整內容：「${c.text}」`, fix: '讓文字換行，或提供看完整內容的方式',
+        message: '文字被切掉，看不到完整內容', fix: '讓文字換行，或提供看完整內容的方式', evidence: { texts: [c.text] },
       }));
     }
   }

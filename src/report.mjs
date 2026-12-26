@@ -1,5 +1,5 @@
 // 把判定結果變成一份 HTML（單檔、可離線開）和一份 CI 摘要（Markdown）。
-import { CATEGORIES, groupIssues } from './findings.mjs';
+import { CATEGORIES, detailOf, groupIssues } from './findings.mjs';
 
 const SOURCE = { flow: '流程', rule: '規則', ai: 'AI 使用者', human: '真人實測' };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -13,15 +13,18 @@ export const headline = ({ exitCode, failures }) => ({
 })[exitCode];
 
 // 流程與錯誤的 selector 是步驟名稱或錯誤文字，標題已經寫了，不必重複。
-const places = (f) => (f.category === 'error' || f.rule === 'flow-broken' ? '' : f.selectors.map((s) => `<p><code>${esc(s)}</code></p>`).join(''));
+const places = (f) => (f.category === 'error' || f.rule === 'flow-broken' ? '' : f.selectors.slice(0, 5).map((s) => `<p><code>${esc(s)}</code></p>`).join('')
+  + (f.selectors.length > 5 ? `<p class="meta">另有 ${f.selectors.length - 5} 個元素，列在 results.json</p>` : ''));
+
+const GREW = '數量比基準線多';
 
 function issue(f) {
-  const meta = [CATEGORIES[f.category], f.pages.join('、'), f.contexts.join('、'), f.selectors.length > 1 ? `${f.selectors.length} 種元素` : f.count > 1 && `同頁 ${f.count} 處`,
+  const meta = [CATEGORIES[f.category], f.pages.join('、'), f.contexts.join('、'), f.selectors.length > 1 ? `${f.selectors.length} 個元素` : f.count > 1 && `同頁 ${f.count} 處`, f.grew && GREW,
     f.sources.some((s) => s !== 'rule' && s !== 'flow') && `來源：${f.sources.map((s) => SOURCE[s]).join('＋')}`].filter(Boolean);
-  const e = f.evidence;
+  const e = f.evidence, detail = detailOf(f);
   return `<li class="issue"><div class="text"><h3>${esc(f.message)}</h3>
 <p class="meta">${meta.map(esc).join('<span aria-hidden="true"> · </span>')}</p>
-${f.fix ? `<p><b>怎麼修</b>　${esc(f.fix)}</p>` : ''}${e.detail ? `<p class="detail">${esc(e.detail)}</p>` : ''}
+${f.fix ? `<p><b>怎麼修</b>　${esc(f.fix)}</p>` : ''}${detail ? `<p class="detail">${esc(detail)}</p>` : ''}
 ${places(f)}${e.url ? `<p class="meta"><a href="${esc(e.url)}">規則 ${esc(f.rule)} 的說明</a></p>` : ''}</div>
 ${e.image ? `<div class="crop">${img(e.image, '問題所在的畫面')}</div>` : ''}</li>`;
 }
@@ -76,7 +79,7 @@ const cell = (s) => esc(s).replace(/[|\\`*_[\]]/g, '\\$&').replace(/\s+/g, ' ');
 export function renderSummary(r) {
   const [failures, warnings, known] = [r.failures, r.warnings, r.known].map(groupIssues);
   const table = (list, max) => ['| 問題 | 頁面 | 類型 |', '|---|---|---|',
-    ...list.slice(0, max).map((f) => `| ${cell(f.message)}${f.evidence.detail ? `<br>${cell(f.evidence.detail.split('\n')[0])}` : ''} | ${cell(f.pages.join('、'))} | ${CATEGORIES[f.category]} |`),
+    ...list.slice(0, max).map((f) => `| ${cell(f.message)}${f.grew ? `（${GREW}）` : ''}${detailOf(f) ? `<br>${cell(detailOf(f).split('\n')[0])}` : ''} | ${cell(f.pages.join('、'))} | ${CATEGORIES[f.category]} |`),
     ...(list.length > max ? [`\n另有 ${list.length - max} 個，請看完整報告。`] : [])].join('\n');
   return [
     `## ${['✅', '❌', '⚠️'][r.exitCode]} ${cell(r.name)}：${headline(r)}`,

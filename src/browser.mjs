@@ -44,6 +44,13 @@ export async function openVisitor(browser, config, server, { colorScheme = confi
 
 export const clean = (s) => String(s).replace(/\u001b\[[0-9;]*m/g, '').split('\n')[0].trim();
 
+/** 打開網址。伺服器回 404 或 500 時 goto 不會丟錯，不檢查的話會把錯誤頁當成產品來掃描。 */
+export async function open(page, url) {
+  const res = await page.goto(url, { waitUntil: 'load', timeout: 20000 });
+  if (res && res.status() >= 400) throw new Error(`伺服器回應 HTTP ${res.status()}：${new URL(url).pathname}`);
+  await settle(page);
+}
+
 /** 等畫面停止變動（最多 maxMs），比固定等待快也比較穩。 */
 export const settle = (page, quietMs = 250, maxMs = 4000) => page.evaluate(([quiet, max]) => new Promise((done) => {
   let timer;

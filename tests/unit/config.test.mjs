@@ -24,3 +24,19 @@ test('打錯字或缺欄位會說清楚', () => {
   assert.throws(() => normalizeConfig({ pages: [{ name: 'a', path: '/' }, { name: 'a', path: '/b' }] }, '/x'), /重複/);
   assert.throws(() => normalizeConfig({ serve: { command: 'x' } }, '/x'), /serve\.url/);
 });
+
+test('內層欄位打錯字或型別不對也會說清楚，不會默默改用預設值', () => {
+  const wrong = [
+    [{ serve: { dri: 'dist' } }, /serve\.dri/], [{ lighthouse: { minPerfomance: 95 } }, /lighthouse\.minPerfomance/],
+    [{ pages: [{ name: 'a', path: '/', waitfor: '#x' }] }, /第 1 項\.waitfor/], [{ pages: [{ name: 'a', path: '/', click: '#x' }] }, /click.*清單/],
+    [{ pages: [{ name: 'a', path: 'about' }] }, /以 \/ 開頭/], [{ widths: 320 }, /widths.*清單/], [{ colorSchemes: [] }, /colorSchemes.*至少 1 項/],
+    [{ lighthouse: { runs: 0 } }, /runs.*大於 0/], [{ serve: { url: 'localhost:3000' } }, /serve\.url.*http/], [{ clock: '昨天' }, /clock/], [[], /最外層/],
+  ];
+  for (const [raw, message] of wrong) assert.throws(() => normalizeConfig(raw, '/x'), message, JSON.stringify(raw));
+});
+
+test('只寫 viewport 的寬度時，高度用預設；留空的欄位視為沒寫', () => {
+  assert.deepEqual(normalizeConfig({ viewport: { width: 412 } }, '/x').viewport, { width: 412, height: 844 });
+  const c = normalizeConfig({ serve: null, lighthouse: null, widths: null }, '/x');
+  assert.deepEqual([c.serve.dir, c.lighthouse.runs, c.widths], ['.', 3, [320, 390, 768]]);
+});

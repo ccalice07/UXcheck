@@ -65,6 +65,8 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 
 建議用 CI 的結果，不要用本機的：兩邊字型不同，排版結果可能不一樣。流程中斷和程式錯誤不能列入基準線。
 
+無障礙和排版問題也會比數量：同一排按鈕原本壞 1 個、現在壞 2 個，就算新問題。清單筆數會隨日期或資料變動的頁面，請用 `clock` 和固定的示範資料。
+
 ## 匯入真人實測或 AI 的觀察
 
 用 `--import notes.json` 合併進同一份報告。這些觀察只會提醒，不會擋提交；如果和規則檢查指到同一個元素，就會排到前面。
@@ -82,7 +84,7 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 |---|---|---|
 | `serve.dir`、`serve.entry` | `.`、`index.html` | 靜態檔案位置 |
 | `serve.wrap` | 無 | 首頁缺少 doctype、viewport、lang 時補上外殼，例如 `{ lang: zh-Hant }` |
-| `serve.command`、`serve.url` | 無 | 用指令啟動，或直接檢查已經開著的網址 |
+| `serve.command`、`serve.url` | 無 | 用指令啟動，或直接檢查已經開著的網址。有 `command` 時，網址必須還沒被占用 |
 | `viewport`、`widths` | 390×844、`[320, 390, 768]` | 主要尺寸與額外檢查的寬度 |
 | `colorSchemes` | `[light, dark]` | 無障礙要檢查的外觀 |
 | `locale`、`timezone`、`clock` | `zh-TW`、`Asia/Taipei`、無 | `clock` 可固定時間，讓結果不隨日期改變 |

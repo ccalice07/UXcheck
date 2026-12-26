@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { openVisitor, settle, shot, clean } from './browser.mjs';
+import { openVisitor, open, settle, shot, clean } from './browser.mjs';
 import { createUser, tooManyActions } from './rules/friction.mjs';
 import { finding } from './findings.mjs';
 
@@ -37,8 +37,7 @@ export async function runFlow(browser, config, server, flow) {
   };
   let ok = true;
   try {
-    await page.goto(server.origin + (flow.start ?? '/'), { waitUntil: 'load', timeout: 20000 });
-    await settle(page);
+    await open(page, server.origin + (flow.start ?? '/'));
     await flow.run({ page, user, step });
     if (!steps.length) throw new Error('流程沒有任何 step，等於什麼都沒檢查');
     findings.push(...tooManyActions(flow, label, stats.actions));

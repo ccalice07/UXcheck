@@ -7,7 +7,7 @@ import { startServer } from './serve.mjs';
 import { loadFlows, runFlow } from './flows.mjs';
 import { scanPage } from './scan.mjs';
 import { runLighthouse } from './rules/lighthouse.mjs';
-import { groupIssues, mergeFindings, parseImport } from './findings.mjs';
+import { detailOf, groupIssues, mergeFindings, parseImport } from './findings.mjs';
 import { judge, readBaseline, writeBaseline } from './gate.mjs';
 import { renderHtml, renderSummary } from './report.mjs';
 
@@ -16,6 +16,9 @@ const say = (s) => console.log(s);
 async function inspect(config, checks, imports) {
   // 設定、流程檔和匯入檔先全部讀完，有錯就早點停，不必等瀏覽器跑完。
   const flows = checks.includes('flows') ? await loadFlows(config) : [];
+  const scans = checks.includes('axe') || checks.includes('layout');
+  const speed = checks.includes('lighthouse') && config.lighthouse;
+  if (!flows.length && !(scans && config.pages.length) && !speed) throw new Error('沒有任何檢查可以執行，請確認 flows、pages 和 --only');
   const findings = imports.flatMap((f) => parseImport(JSON.parse(fs.readFileSync(f, 'utf8')), f));
   const out = { flows: [], pages: [], speed: null, toolErrors: [] };
   const guard = async (what, run) => {
@@ -32,7 +35,7 @@ async function inspect(config, checks, imports) {
           say(`  ${r.flow.ok ? '✓' : '✗'} 流程：${flow.name}（${r.flow.actions} 次操作）`);
         });
       });
-      if (checks.includes('axe') || checks.includes('layout')) {
+      if (scans) {
         await pool(config.pages, async (target, i) => {
           await guard(`頁面「${target.name}」`, async () => {
             const r = await scanPage(browser, config, server, target, checks);
@@ -42,7 +45,7 @@ async function inspect(config, checks, imports) {
         });
       }
     } finally { await browser.close(); }
-    if (checks.includes('lighthouse') && config.lighthouse) {
+    if (speed) {
       await guard('Lighthouse', async () => {
         const r = await runLighthouse(config, server);
         findings.push(...r.findings); out.speed = r.speed;
@@ -85,7 +88,7 @@ export async function runCommand(opts) {
 
   const [failures, warnings, known] = [verdict.failures, verdict.warnings, verdict.known].map(groupIssues);
   say(`\n需要處理 ${failures.length}　提醒 ${warnings.length}　已知 ${known.length}　工具錯誤 ${result.toolErrors.length}`);
-  for (const f of failures) say(`  ✗ [${f.pages.join('、')}] ${f.message}${f.evidence.detail ? `　${f.evidence.detail.split('\n')[0]}` : f.selector ? `　${f.selector}` : ''}`);
+  for (const f of failures) say(`  ✗ [${f.pages.join('、')}] ${f.message}${f.grew ? '（數量比基準線多）' : ''}　${detailOf(f).split('\n')[0] || f.selector}`.trimEnd());
   say(`報告：${path.resolve(opts.out, 'index.html')}`);
   return verdict.exitCode;
 }

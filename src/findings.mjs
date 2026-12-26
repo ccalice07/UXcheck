@@ -28,7 +28,7 @@ export function mergeFindings(list) {
     const old = map.get(f.fingerprint);
     const where = f.contexts.join();
     if (!old) {
-      map.set(f.fingerprint, { ...f, sources: [f.source], contexts: [...f.contexts] });
+      map.set(f.fingerprint, { ...f, sources: [f.source], contexts: [...f.contexts], selectors: f.selector ? [f.selector] : [] });
       tallies.set(f.fingerprint, { [where]: f.count });
       continue;
     }
@@ -41,9 +41,19 @@ export function mergeFindings(list) {
     if (rank(f) < rank(old)) old.severity = f.severity;
     if (f.level === 'fail') old.level = 'fail';
     old.alwaysFail ||= f.alwaysFail;
-    old.evidence = { ...f.evidence, ...old.evidence };
+    if (f.selector) old.selectors = union(old.selectors, [f.selector]);
+    old.evidence = { ...f.evidence, ...old.evidence, ...unionTexts(old, f) };
   }
   return corroborate([...map.values()]);
+}
+
+const union = (a, b) => [...new Set([...a, ...b])];
+const unionTexts = (a, b) => (a.evidence.texts || b.evidence.texts ? { texts: union(a.evidence.texts ?? [], b.evidence.texts ?? []) } : {});
+
+/** 給人看的補充說明；同一個問題出現在多處時，列出每一處的文字。 */
+export function detailOf({ evidence: { detail, texts } }, max = 5) {
+  if (detail || !texts?.length) return detail ?? '';
+  return texts.slice(0, max).map((t) => `「${t}」`).join('、') + (texts.length > max ? `等 ${texts.length} 處` : '');
 }
 
 const rank = (f) => SEVERITIES.indexOf(f.severity);
@@ -70,9 +80,9 @@ export function groupIssues(list) {
     const key = shared ? [f.rule, f.evidence.cause ?? normalizeSelector(f.selector)].join('\u0000') : f.fingerprint;
     const g = map.get(key) ?? { ...f, pages: [], contexts: [], sources: [], selectors: [] };
     map.set(key, g);
-    for (const [to, from] of [['pages', [f.page]], ['contexts', f.contexts], ['sources', f.sources], ['selectors', f.selector ? [f.selector] : []]]) {
-      g[to] = [...new Set([...g[to], ...from])];
-    }
+    for (const [to, from] of [['pages', [f.page]], ['contexts', f.contexts], ['sources', f.sources], ['selectors', f.selectors]]) g[to] = union(g[to], from);
+    g.evidence = { ...g.evidence, ...unionTexts(g, f) };
+    g.grew ||= f.grew;
   }
   return [...map.values()];
 }

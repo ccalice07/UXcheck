@@ -1,5 +1,5 @@
 // 逐頁掃描：先用點擊走到那一頁，再跑無障礙與排版規則。
-import { openVisitor, settle, shot, clean } from './browser.mjs';
+import { openVisitor, open, settle, shot, clean } from './browser.mjs';
 import { runAxe } from './rules/axe.mjs';
 import { runLayout } from './rules/layout.mjs';
 import { finding } from './findings.mjs';
@@ -12,8 +12,7 @@ export async function scanPage(browser, config, server, target, checks) {
     try {
       let reached = true;
       try {
-        await page.goto(server.origin + target.path, { waitUntil: 'load', timeout: 20000 });
-        await settle(page);
+        await open(page, server.origin + target.path);
         for (const selector of target.click) { await page.click(selector); await settle(page); }
         if (target.waitFor) await page.waitForSelector(target.waitFor);
       } catch (e) {

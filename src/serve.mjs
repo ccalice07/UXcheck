@@ -1,6 +1,7 @@
 // 讓瀏覽器打得開產品：靜態資料夾、自訂啟動指令，或已經在線上的網址。
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { spawn } from 'node:child_process';
@@ -54,7 +55,17 @@ async function serveStatic(dir, { entry, wrap }) {
   };
 }
 
+/** 只看連不連得上，不管回應內容：連得上就代表已經有程式占用這個位址。 */
+const listening = (url) => new Promise((done) => {
+  const { hostname, port, protocol } = new URL(url);
+  const socket = net.connect({ host: hostname.replace(/^\[|\]$/g, ''), port: Number(port) || (protocol === 'https:' ? 443 : 80) });
+  const end = (answer) => { socket.destroy(); done(answer); };
+  socket.setTimeout(2000, () => end(false)).once('connect', () => end(true)).once('error', () => end(false));
+});
+
 async function startCommand({ command, url, timeoutMs = 60000 }, cwd) {
+  // 不先檢查的話，會連到上次沒關掉的舊程式，檢查結果就不是現在這份產品。
+  if (await listening(url)) throw new Error(`${url} 已經有程式在執行，無法確定檢查的是不是這份產品。請先關掉它；如果就是要檢查它，請拿掉 serve.command`);
   const child = spawn(command, { cwd, shell: true, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '', exited = false;
   for (const s of [child.stdout, child.stderr]) s.on('data', (d) => { log = (log + d).slice(-2000); });

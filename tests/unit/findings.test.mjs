@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { finding, groupIssues, mergeFindings, parseImport } from '../../src/findings.mjs';
+import { detailOf, finding, groupIssues, mergeFindings, parseImport } from '../../src/findings.mjs';
 
 const f = (o = {}) => finding({ rule: 'r', page: '首頁', selector: '#a', category: 'accessibility', message: 'm', ...o });
 
@@ -51,4 +51,12 @@ test('同一組顏色造成的對比問題，報告合成一項', () => {
   const c = (selector, cause) => f({ rule: 'color-contrast', selector, evidence: { cause } });
   const groups = groupIssues(mergeFindings([c('#a', 'x/y'), c('#b', 'x/y'), c('#c', 'x/z')]));
   assert.deepEqual(groups.map((g) => g.selectors.length).sort(), [1, 2]);
+});
+
+test('同一排按鈕都有問題時，每一處的元素和文字都留著', () => {
+  const cut = (n, text) => f({ rule: 'text-cut', category: 'layout', selector: `#nav > button:nth-of-type(${n})`, evidence: { texts: [text] } });
+  const [g, ...rest] = groupIssues(mergeFindings([cut(1, '週報'), cut(2, '目標與設定')]));
+  assert.equal(rest.length, 0);
+  assert.equal(g.selectors.length, 2);
+  assert.equal(detailOf(g), '「週報」、「目標與設定」');
 });

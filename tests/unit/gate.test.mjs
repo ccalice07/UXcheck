@@ -31,3 +31,22 @@ test('基準線只放過舊問題，流程中斷永遠會擋', (t) => {
   assert.deepEqual(judge([old, f({ selector: '#new' })], base, []).failures.map((x) => x.selector), ['#new']);
   assert.equal(judge([broken], base, []).exitCode, 1);
 });
+
+test('同一排按鈕多壞一個，指紋相同也要擋；變少或舊版基準線則不擋', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uxcheck-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, 'b.json');
+  const row = (...n) => mergeFindings(n.map((i) => f({ selector: `#nav > button:nth-of-type(${i})` })));
+  writeBaseline(file, row(1, 2));
+  const base = readBaseline(file);
+  assert.equal(judge(row(1, 2), base, []).exitCode, 0);
+  assert.equal(judge(row(1), base, []).exitCode, 0);
+  const more = judge(row(1, 2, 3), base, []);
+  assert.equal(more.exitCode, 1);
+  assert.equal(more.failures[0].grew, true);
+
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const k of data.known) delete k.count;
+  fs.writeFileSync(file, JSON.stringify(data));
+  assert.equal(judge(row(1, 2, 3), readBaseline(file), []).exitCode, 0);
+});
