@@ -53,8 +53,12 @@ runs:
       run: |
         [ -f "$SUMMARY" ] || exit 0
         printf '\n%s\n' "$MARK" >> "$SUMMARY"
-        # 更新同一則留言，不要每次提交都多一則
-        id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[] | select(.body | contains(env.MARK)) | .id][0] // empty") || id=""
+        # 更新同一則留言，不要每次提交都多一則。只認機器人自己的留言：別人引用時也會帶到標記，不能覆寫。
+        # 查不到就不留言，否則會重複張貼。
+        ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+          --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | contains(env.MARK))) | .id') \
+          || { echo "::warning::讀不到 PR 的留言，這次不留言"; exit 0; }
+        id=${ids%%$'\n'*}
         if [ -n "$id" ]; then
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$SUMMARY" --silent
         else
