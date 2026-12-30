@@ -61,4 +61,18 @@ export const settle = (page, quietMs = 250, maxMs = 4000) => page.evaluate(([qui
   timer = setTimeout(finish, quiet);
 }), [quietMs, maxMs]).catch(() => {}); // 換頁會中斷 evaluate，下一步會自己等
 
+// 在頁面裡執行：替元素找一個選得到它的寫法。
+function selectorOf(el) {
+  const parts = [];
+  for (let n = el; n && n !== document.body; n = n.parentElement) {
+    if (n.id) { parts.unshift('#' + CSS.escape(n.id)); break; }
+    const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [n];
+    parts.unshift(n.tagName.toLowerCase() + (same.length > 1 ? `:nth-of-type(${same.indexOf(n) + 1})` : ''));
+  }
+  return parts.join(' > ') || 'body';
+}
+
+/** 在頁面裡執行 run(selectorOf, arg)。函式會轉成文字送進頁面，所以不能引用外部變數。 */
+export const inPage = (page, run, arg) => page.evaluate(`(${run})(${selectorOf}, ${JSON.stringify(arg)})`);
+
 export const shot = async (page, options = {}) => (await page.screenshot({ type: 'jpeg', quality: 60, ...options })).toString('base64');

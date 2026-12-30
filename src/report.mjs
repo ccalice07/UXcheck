@@ -2,8 +2,8 @@
 import { CATEGORIES, detailOf, groupIssues } from './findings.mjs';
 
 const SOURCE = { flow: '流程', rule: '規則', ai: 'AI 使用者', human: '真人實測' };
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const img = (data, alt) => (data ? `<img src="data:image/jpeg;base64,${data}" alt="${esc(alt)}" loading="lazy">` : '');
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const img = (data, alt) => (data ? `<img src="data:image/jpeg;base64,${data}" alt="${esc(alt)}" loading="lazy">` : '');
 const seconds = (ms) => `${(ms / 1000).toFixed(1)} 秒`;
 
 export const headline = ({ exitCode, failures }) => ({
@@ -29,9 +29,9 @@ ${places(f)}${e.url ? `<p class="meta"><a href="${esc(e.url)}">規則 ${esc(f.ru
 ${e.image ? `<div class="crop">${img(e.image, '問題所在的畫面')}</div>` : ''}</li>`;
 }
 
-const section = (title, list, empty) => `<section><h2>${title}<span class="n">${list.length}</span></h2>${list.length ? `<ul class="issues">${list.map(issue).join('')}</ul>` : `<p class="empty">${empty}</p>`}</section>`;
+export const section = (title, list, empty) => `<section><h2>${title}<span class="n">${list.length}</span></h2>${list.length ? `<ul class="issues">${list.map(issue).join('')}</ul>` : `<p class="empty">${empty}</p>`}</section>`;
 
-const flowBlock = (f) => `<article class="flow"><h3><span class="tag ${f.ok ? 'ok' : 'bad'}">${f.ok ? '完成' : '卡住'}</span>${esc(f.name)}</h3>
+export const flowBlock = (f) => `<article class="flow"><h3><span class="tag ${f.ok ? 'ok' : 'bad'}">${f.ok ? '完成' : '卡住'}</span>${esc(f.name)}</h3>
 <p class="meta">共操作 ${f.actions} 次${f.maxActions ? `，預期 ${f.maxActions} 次以內` : ''}</p>
 <ol class="steps" tabindex="0" aria-label="${esc(f.name)}的步驟截圖">${f.steps.map((s) => `<li class="${s.ok ? '' : 'stuck'}">${img(s.image, `${s.name}之後的畫面`)}<b>${s.ok ? '' : '卡住：'}${esc(s.name)}</b><span class="meta">操作 ${s.actions} 次，${seconds(s.ms)}</span></li>`).join('')}</ol></article>`;
 
@@ -41,7 +41,7 @@ function speedBlock(s) {
 <p class="meta">模擬中階手機與慢速網路，${s.scores.length} 次分數為 ${s.scores.join('、')}，取中位數。</p></section>`;
 }
 
-const CSS = `:root{color-scheme:light dark;--bg:#f7f6f3;--card:#fff;--ink:#1f2328;--mute:#5b6169;--line:#dcd9d2;--bad:#b3261e;--ok:#1b6e3c;--warn:#7a5200}
+export const CSS = `:root{color-scheme:light dark;--bg:#f7f6f3;--card:#fff;--ink:#1f2328;--mute:#5b6169;--line:#dcd9d2;--bad:#b3261e;--ok:#1b6e3c;--warn:#7a5200}
 @media(prefers-color-scheme:dark){:root{--bg:#16181b;--card:#1f2226;--ink:#e8e6e1;--mute:#a5abb3;--line:#363a40;--bad:#ff9a90;--ok:#7fd8a0;--warn:#f0c060}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 main{max-width:920px;margin:auto;padding:32px 20px 80px}h1{font-size:1.75rem;line-height:1.3;margin:4px 0 8px}h2{font-size:1.2rem;margin:44px 0 12px}h3{font-size:1rem;margin:0 0 4px}p{margin:4px 0}

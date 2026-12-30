@@ -1,13 +1,13 @@
 // 排版規則：在幾種寬度下，畫面會不會左右滑動、文字會不會被切掉。
 import { finding } from '../findings.mjs';
-import { settle, shot } from '../browser.mjs';
+import { inPage, settle, shot } from '../browser.mjs';
 
 export async function runLayout(page, label, config) {
   const out = [];
   for (const width of config.widths) {
     await page.setViewportSize({ width, height: config.viewport.height });
     await settle(page);
-    const { overflow, cut } = await page.evaluate(measure);
+    const { overflow, cut } = await inPage(page, measure);
     const contexts = [`${width}px`];
     if (overflow) {
       const main = width === config.viewport.width;
@@ -31,16 +31,7 @@ export async function runLayout(page, label, config) {
 }
 
 // 在頁面裡執行，不能引用外部變數。
-function measure() {
-  const selectorOf = (el) => {
-    const parts = [];
-    for (let n = el; n && n !== document.body; n = n.parentElement) {
-      if (n.id) { parts.unshift('#' + CSS.escape(n.id)); break; }
-      const same = n.parentElement ? [...n.parentElement.children].filter((c) => c.tagName === n.tagName) : [n];
-      parts.unshift(n.tagName.toLowerCase() + (same.length > 1 ? `:nth-of-type(${same.indexOf(n) + 1})` : ''));
-    }
-    return parts.join(' > ') || 'body';
-  };
+function measure(selectorOf) {
   const visible = (el, r) => r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden';
   const vw = document.documentElement.clientWidth;
   const by = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - vw;

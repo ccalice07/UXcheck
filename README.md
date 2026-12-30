@@ -77,6 +77,38 @@ node bin/uxcheck.mjs run -c ../dailyRecord/uxcheck.yml --only flows,layout
 
 和產品的修改放在同一個 PR，比較不會忘記。
 
+### 7. 自動體驗一遍，寫出感想和優缺點
+
+上面的檢查只會走你寫好的流程。想知道「用起來感覺怎麼樣」，就讓它自己用過一遍，專案不用先接 UXcheck。
+
+在 UXcheck 的 [Claude Code](https://claude.ai/code) 工作階段說：
+
+> 幫我體驗 https://你的網站
+
+也可以給 GitHub 專案或資料夾。Claude 會：
+
+1. 像第一次使用的人一樣，自己點按鈕、填欄位，走過每個畫面並截圖。
+2. 逐張看截圖，寫出感想。
+3. 交給你一份報告：整體感想、優點、缺點（分高中低，附改法）、每個畫面的感想。
+
+不需要另外付 API 費用，但會用到你的 Claude 使用額度。
+
+只想要截圖和操作紀錄、不用感想的話，自己執行就好，完全不用 AI：
+
+```sh
+node bin/uxcheck.mjs explore ../dailyRecord     # 也可以換成網址
+```
+
+結果在 `uxcheck-tour/tour.md`。
+
+| 安全規則 | 說明 |
+|---|---|
+| 刪除、清除、付款、登出 | 看名稱判斷，不會點，只列在紀錄裡 |
+| 線上網站 | 不填欄位，也會擋下送出資料的請求 |
+| 本機的產品（`localhost`） | 會真的填表送出，請不要連到正式的資料庫 |
+
+感想是 AI 模擬的，適合先找出明顯的問題，不能取代真人試用。需要登入的畫面和原生 App 目前看不到。
+
 ## 第一次接到專案
 
 1. 在專案根目錄新增 `uxcheck.yml`，可參考 [`examples/dailyrecord/uxcheck.yml`](examples/dailyrecord/uxcheck.yml)。
@@ -163,7 +195,7 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 
 ## 限制
 
-- 「不直覺」目前只能間接判斷，仍然需要找人實測。
+- 「不直覺」只能靠規則間接判斷，或由 AI 模擬感想，仍然需要找人實測。
 - 自動規則只抓得到一部分無障礙問題，請另外試鍵盤和螢幕報讀器。
 - 尚未支援 Android 和 iOS App。
 - push 後的紅燈不會阻止合併；要真的擋下，需開 PR 並設定分支保護。
@@ -174,4 +206,4 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 npm test        # 單元測試，加上用真的瀏覽器檢查 fixtures/
 ```
 
-`fixtures/broken` 故意埋了 6 個問題，`fixtures/good` 是正常的對照組。
+`fixtures/broken` 故意埋了 6 個問題，`fixtures/good` 是正常的對照組，`fixtures/tour` 用來測試自動體驗。

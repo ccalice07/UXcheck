@@ -22,9 +22,10 @@ export function createUser(page, label, findings) {
   };
 
   const user = {
-    async click(target) {
+    /** called 是給人看的名稱，沒給就用選擇器。 */
+    async click(target, called = name(target)) {
       stats.actions++;
-      await attempt(`點擊 ${name(target)}`, async () => {
+      await attempt(`點擊 ${called}`, async () => {
         const el = at(target);
         await el.waitFor({ state: 'visible' });
         const field = await el.evaluate((n) => {
@@ -37,7 +38,7 @@ export function createUser(page, label, findings) {
         if (!(await reacted())) {
           findings.push(finding({
             rule: 'dead-click', page: label, selector: name(target), category: 'flow', severity: 'serious',
-            message: `點了「${name(target)}」之後，${REACT_MS / 1000} 秒內畫面完全沒有變化`,
+            message: `點了「${called}」之後，${REACT_MS / 1000} 秒內畫面完全沒有變化`,
           }));
         }
       });
@@ -53,14 +54,14 @@ export function createUser(page, label, findings) {
 }
 
 /**
- * 開始觀察，回傳的函式會等到有反應或時間到。DOM 變化、換頁、連線、對話框或捲動都算反應，
+ * 開始觀察，回傳的函式會等到有反應或時間到。DOM 變化、換頁、連線、對話框、選檔案或捲動都算反應，
  * 但點擊前就一直在變的東西（動畫、時鐘、倒數）不算，否則有時鐘的頁面永遠抓不到壞掉的按鈕。
  */
 async function watchReaction(page) {
   await page.evaluate(watchInPage, NOISE_MS);
   let reacted = false;
   const mark = () => { reacted = true; };
-  const events = ['request', 'framenavigated', 'dialog', 'popup', 'download'];
+  const events = ['request', 'framenavigated', 'dialog', 'popup', 'download', 'filechooser'];
   // 對話框一旦有監聽就必須自己關掉，否則頁面會卡住。
   const onDialog = (d) => { mark(); d.dismiss().catch(() => {}); };
   for (const e of events) page.on(e, e === 'dialog' ? onDialog : mark);
