@@ -79,18 +79,19 @@ export async function runCommand(opts) {
   say(`檢查 ${config.name}`);
   const checks = pickChecks(opts.only);
   const result = await inspect(config, checks, opts.import);
-  const verdict = judge(result.findings, baseline, result.toolErrors);
+  const verdict = judge(result.findings, baseline, result.toolErrors, checks.length === CHECKS.length);
   const report = { name: config.name, at: new Date().toISOString(), ...result, ...verdict };
 
   fs.mkdirSync(opts.out, { recursive: true });
   const write = (f, s) => fs.writeFileSync(path.join(opts.out, f), s);
   write('index.html', renderHtml(report));
   write('summary.md', renderSummary(report));
-  write('results.json', JSON.stringify({ name: report.name, at: report.at, checks, exitCode: report.exitCode, speed: report.speed, toolErrors: report.toolErrors, findings: withoutImages(result.findings) }, null, 2));
+  write('results.json', JSON.stringify({ name: report.name, at: report.at, checks, exitCode: report.exitCode, speed: report.speed, toolErrors: report.toolErrors, fixed: report.fixed, findings: withoutImages(result.findings) }, null, 2));
 
   const [failures, warnings, known] = [verdict.failures, verdict.warnings, verdict.known].map(groupIssues);
   say(`\n需要處理 ${failures.length}　提醒 ${warnings.length}　已知 ${known.length}　工具錯誤 ${result.toolErrors.length}`);
   for (const f of failures) say(`  ✗ [${f.pages.join('、')}] ${f.message}${f.grew ? '（數量比基準線多）' : ''}　${detailOf(f).split('\n')[0] || f.selector}`.trimEnd());
+  if (verdict.fixed.length) say(`基準線裡有 ${verdict.fixed.length} 個舊問題沒再出現，可以更新基準線`);
   say(`報告：${path.resolve(opts.out, 'index.html')}`);
   return verdict.exitCode;
 }

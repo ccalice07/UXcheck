@@ -55,6 +55,14 @@ code{font:.8125rem ui-monospace,Consolas,monospace;overflow-wrap:anywhere;color:
 summary{cursor:pointer;padding:6px 0}.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}.shots figure{margin:0}.shots img{width:100%;border:1px solid var(--line);border-radius:8px}
 @media(max-width:600px){.issue{flex-direction:column;gap:8px}.crop{flex:none}}`;
 
+const UPDATE = '這次檢查沒再看到。更新基準線後，同樣的問題再出現就會擋下來。';
+const fixedName = (k) => k.message ?? k.rule ?? k.fingerprint; // 舊版基準線沒有記錄說明文字
+
+function fixedBlock(list) {
+  if (!list.length) return '';
+  return `<section><h2>沒再出現的舊問題<span class="n">${list.length}</span></h2><p>${UPDATE}</p><ul>${list.map((k) => `<li>${esc(fixedName(k))} <span class="meta">${esc(k.page)}</span> <code>${esc(k.selector)}</code></li>`).join('')}</ul></section>`;
+}
+
 export function renderHtml(r) {
   const [failures, warnings, known] = [r.failures, r.warnings, r.known].map(groupIssues);
   const shots = r.pages.flatMap((p) => Object.entries(p.images).filter(([, d]) => d).map(([scheme, d]) => {
@@ -70,6 +78,7 @@ ${r.flows.length ? `<section><h2>使用者任務</h2>${r.flows.map(flowBlock).jo
 ${section('提醒', warnings, '沒有提醒。')}
 ${r.speed ? speedBlock(r.speed) : ''}
 ${known.length ? `<section><h2>已知問題</h2><details><summary>基準線裡的 ${known.length} 個舊問題，不會擋提交</summary><ul class="issues">${known.map(issue).join('')}</ul></details></section>` : ''}
+${fixedBlock(r.fixed)}
 ${shots.length ? `<section><h2>各頁畫面</h2><details><summary>展開 ${shots.length} 張截圖</summary><div class="shots">${shots.join('')}</div></details></section>` : ''}
 </main></body></html>`;
 }
@@ -89,5 +98,6 @@ export function renderSummary(r) {
     failures.length && `### 需要處理（${failures.length}）\n\n${table(failures, 20)}`,
     warnings.length && `<details><summary>提醒（${warnings.length}）</summary>\n\n${table(warnings, 20)}\n\n</details>`,
     known.length && `已知問題 ${known.length} 個，不影響判定。`,
+    r.fixed.length && `<details><summary>沒再出現的舊問題（${r.fixed.length}）</summary>\n\n${UPDATE}\n\n${r.fixed.slice(0, 20).map((k) => `- ${cell(fixedName(k))}（${cell(k.page)}）`).join('\n')}${r.fixed.length > 20 ? `\n- 另有 ${r.fixed.length - 20} 個，請看完整報告` : ''}\n\n</details>`,
   ].filter(Boolean).join('\n\n') + '\n';
 }

@@ -163,7 +163,7 @@ async function newVisit({ browser, config, server }, label) {
   visitor.page.setDefaultTimeout(2500);
   visitor.page.on('popup', (p) => p.close().catch(() => {}));
   // 會寫入資料的請求只准送到本機，不會在別人的服務留下東西。
-  await visitor.context.route((url) => !isLocal(url.href), (r) => (['GET', 'HEAD', 'OPTIONS'].includes(r.request().method()) ? r.fallback() : r.abort()));
+  await visitor.context.route((url) => !isLocal(url.href), (r) => (['GET', 'HEAD', 'OPTIONS'].includes(r.request().method()) ? r.fallback() : r.abort('aborted')));
   return visitor;
 }
 

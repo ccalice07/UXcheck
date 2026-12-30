@@ -21,3 +21,10 @@ test('速度取中位數，低於門檻只提醒', () => {
   assert.deepEqual(out.map((f) => f.rule), ['performance-score', 'lcp', 'cls']);
   assert.ok(out.every((f) => f.level === 'warn'));
 });
+
+test('報告列出沒再出現的舊問題，舊版基準線沒有說明文字也能用', () => {
+  const r = { name: 'n', at: '2026-12-25T00:00:00Z', flows: [], pages: [], speed: null, toolErrors: [], ...judge([], new Map(), []) };
+  assert.ok(!renderHtml(r).includes('沒再出現的舊問題') && !renderSummary(r).includes('沒再出現的舊問題'));
+  r.fixed = [{ fingerprint: '1', message: '<b>對比不足</b>', page: '首頁', selector: '#a' }, { fingerprint: '2', rule: 'tap-size', page: '設定', selector: '#b' }];
+  for (const out of [renderHtml(r), renderSummary(r)]) assert.ok(out.includes('沒再出現的舊問題') && out.includes('&lt;b&gt;對比不足') && out.includes('tap-size'));
+});

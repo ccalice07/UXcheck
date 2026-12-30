@@ -50,3 +50,16 @@ test('同一排按鈕多壞一個，指紋相同也要擋；變少或舊版基�
   fs.writeFileSync(file, JSON.stringify(data));
   assert.equal(judge(row(1, 2, 3), readBaseline(file), []).exitCode, 0);
 });
+
+test('沒再出現的舊問題只在完整跑完時才列出，沒看到不等於修好', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'uxcheck-'));
+  t.after(() => fs.rmSync(dir, { recursive: true }));
+  const file = path.join(dir, 'b.json'), a = f(), b = f({ selector: '#b', message: '對比不足' });
+  writeBaseline(file, mergeFindings([a, b]));
+  const base = readBaseline(file);
+  assert.deepEqual(judge([a], base, [], true).fixed.map((k) => [k.selector, k.message]), [['#b', '對比不足']]);
+  assert.deepEqual(judge([a, b], base, [], true).fixed, []);
+  assert.deepEqual(judge([a], base, []).fixed, [], '用 --only 只跑一部分');
+  assert.deepEqual(judge([a], base, [{}], true).fixed, [], '有檢查沒跑完');
+  assert.deepEqual(judge([a, f({ rule: 'page-unreachable', alwaysFail: true })], base, [], true).fixed, [], '有頁面走不到');
+});

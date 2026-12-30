@@ -15,6 +15,8 @@ const DEFAULTS = {
   reloadPerScheme: false,
   blockExternal: false,
   errorStorageKey: null,
+  watchHosts: [],
+  storageState: null,
   flows: [],
   pages: [{ name: '首頁', path: '/' }],
   lighthouse: { path: '/', runs: 3, minPerformance: 80, maxLcpMs: 2500, maxCls: 0.1 },
@@ -31,9 +33,10 @@ const listOf = ([what, ok], min = 0) => [`清單${min ? `（至少 ${min} 項）
 const number = (min, max = Infinity) => [max === Infinity ? `不小於 ${min} 的數字` : `${min} 到 ${max} 的數字`, (v) => Number.isFinite(v) && v >= min && v <= max];
 
 const FIELDS = {
-  name: text, locale: text, timezone: text, baseline: text, errorStorageKey: text, blockExternal: flag, reloadPerScheme: flag,
+  name: text, locale: text, timezone: text, baseline: text, errorStorageKey: text, storageState: text, blockExternal: flag, reloadPerScheme: flag,
   clock: ['看得懂的日期時間', (v) => !Number.isNaN(new Date(v).getTime())],
   widths: listOf(size, 1), colorSchemes: listOf(['light 或 dark', (v) => ['light', 'dark'].includes(v)], 1), flows: listOf(text),
+  watchHosts: listOf(['主機名稱，例如 api.example.com（不含 https:// 和路徑）', (v) => typeof v === 'string' && /^[\w.-]+(:\d+)?$/.test(v)]),
   pages: listOf(['含有 name 和 path 的物件', isObject]),
   viewport: { width: size, height: size },
   serve: {
@@ -71,6 +74,13 @@ export function normalizeConfig(raw, root) {
   c.name ||= path.basename(root);
   c.viewport = { ...DEFAULTS.viewport, ...withoutNull(raw.viewport) };
   c.lighthouse = raw.lighthouse === false ? null : { ...DEFAULTS.lighthouse, ...withoutNull(raw.lighthouse) };
+
+  c.watchHosts = c.watchHosts.map((h) => h.toLowerCase());
+  if (c.blockExternal && c.watchHosts.length) bad('blockExternal 會擋掉所有對外連線，不能和 watchHosts 一起用');
+  if (c.storageState) {
+    c.storageState = path.resolve(root, c.storageState);
+    if (!fs.existsSync(c.storageState)) bad(`找不到 storageState 指定的登入狀態檔 ${c.storageState}`);
+  }
 
   const s = withoutNull(raw.serve);
   if (s.command && !s.url) bad('serve.command 需要同時設定 serve.url');

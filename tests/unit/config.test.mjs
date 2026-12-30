@@ -40,3 +40,11 @@ test('只寫 viewport 的寬度時，高度用預設；留空的欄位視為沒�
   const c = normalizeConfig({ serve: null, lighthouse: null, widths: null }, '/x');
   assert.deepEqual([c.serve.dir, c.lighthouse.runs, c.widths], ['.', 3, [320, 390, 768]]);
 });
+
+test('watchHosts 和 storageState 寫錯會當場說清楚', () => {
+  assert.throws(() => normalizeConfig({ watchHosts: ['https://api.example.com'] }, '/x'), /watchHosts.*主機名稱/);
+  assert.throws(() => normalizeConfig({ watchHosts: ['api.example.com'], blockExternal: true }, '/x'), /不能和 watchHosts 一起用/);
+  assert.throws(() => normalizeConfig({ storageState: 'none.json' }, '/x'), /找不到 storageState.*none\.json/);
+  assert.deepEqual(normalizeConfig({ watchHosts: ['API.example.com:8080'] }, '/x').watchHosts, ['api.example.com:8080']);
+  assert.equal(normalizeConfig({ storageState: 'package.json' }, process.cwd()).storageState, `${process.cwd()}/package.json`);
+});

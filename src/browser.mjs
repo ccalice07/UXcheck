@@ -4,7 +4,7 @@ import { finding } from './findings.mjs';
 export async function openVisitor(browser, config, server, { colorScheme = config.colorSchemes[0], label } = {}) {
   const context = await browser.newContext({
     viewport: config.viewport, locale: config.locale, timezoneId: config.timezone,
-    colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block',
+    colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block', storageState: config.storageState ?? undefined,
   });
   context.setDefaultTimeout(5000);
   if (config.clock) await context.clock.setFixedTime(new Date(config.clock));
@@ -17,13 +17,24 @@ export async function openVisitor(browser, config, server, { colorScheme = confi
     rule: 'uncaught-error', page: label, selector: clean(e.message), category: 'error', severity: 'critical', level: 'fail', alwaysFail: true,
     message: `程式錯誤沒有被處理：${clean(e.message)}`, evidence: { detail: (e.stack ?? '').split('\n').slice(0, 4).join('\n').replaceAll(server.origin, '') },
   })));
+  const own = new URL(server.origin).origin;
+  const watched = (url) => url.origin !== own && config.watchHosts.includes(url.host);
+  /** 其他來源要寫出是哪個主機；網址參數可能有金鑰或個人資料，一律不寫進報告。 */
+  const failed = (url, why) => {
+    const where = (url.origin === own ? '' : url.host) + url.pathname;
+    problems.push(finding({
+      rule: 'http-error', page: label, selector: where, category: 'error', severity: 'serious', level: 'warn',
+      message: `載入失敗（${why}）：${where}`,
+    }));
+  };
   page.on('response', (r) => {
     const url = new URL(r.url());
-    if (r.status() < 400 || url.origin !== new URL(server.origin).origin || url.pathname === '/favicon.ico') return;
-    problems.push(finding({
-      rule: 'http-error', page: label, selector: url.pathname, category: 'error', severity: 'serious', level: 'warn',
-      message: `載入失敗（HTTP ${r.status()}）：${url.pathname}`,
-    }));
+    if (r.status() < 400 || (url.origin !== own && !watched(url)) || url.pathname === '/favicon.ico') return;
+    failed(url, `HTTP ${r.status()}`);
+  });
+  page.on('requestfailed', (r) => {
+    const url = new URL(r.url()), why = r.failure()?.errorText ?? '';
+    if (watched(url) && !why.includes('ERR_ABORTED')) failed(url, '連不上'); // ERR_ABORTED 是換頁或主動取消，不算失敗
   });
   /** 有些產品會自己接住錯誤並寫進 localStorage；畫面看似正常，其實功能已經壞了。 */
   const collect = async () => {

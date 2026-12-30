@@ -107,7 +107,7 @@ node bin/uxcheck.mjs explore ../dailyRecord     # 也可以換成網址
 | 線上網站 | 不填欄位，也會擋下送出資料的請求 |
 | 本機的產品（`localhost`） | 會真的填表送出，請不要連到正式的資料庫 |
 
-感想是 AI 模擬的，適合先找出明顯的問題，不能取代真人試用。需要登入的畫面和原生 App 目前看不到。
+感想是 AI 模擬的，適合先找出明顯的問題，不能取代真人試用。需要登入的畫面要先[提供登入狀態](#檢查登入後的畫面)；原生 App 目前看不到。
 
 ## 第一次接到專案
 
@@ -157,6 +157,23 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 
 無障礙和排版問題也會比數量：同一排按鈕原本壞 1 個、現在壞 2 個，就算新問題。清單筆數會隨日期或資料變動的頁面，請用 `clock` 和固定的示範資料。
 
+舊問題沒再出現時，報告會列在「沒再出現的舊問題」。確認是真的修好後，用同一個 `baseline` 指令更新，同樣的問題再出現就會擋下來。只有完整跑完、沒有頁面走不到時才會列。
+
+## 檢查登入後的畫面
+
+1. 打開瀏覽器登入一次，登入完關掉視窗，登入狀態就會存下來：
+
+   ```sh
+   npx playwright codegen --save-storage=login.json https://你的網站/login
+   ```
+
+2. 在 `uxcheck.yml` 加上 `storageState: login.json`，`run` 和 `explore` 都會用這個狀態打開產品。
+
+- **`login.json` 等同密碼**：加進 `.gitignore`，不要提交或傳給別人。請用測試帳號，不要用自己的帳號。
+- 在 CI 使用時，把內容存成 GitHub Secret，在檢查前寫成檔案。
+- 登入過期後要重新存一次。畫面變成登入頁時，先檢查是不是過期。
+- 登入資料存在 IndexedDB 的產品（例如 Firebase），上面的指令存不到，要自己寫 Playwright 腳本，用 `context.storageState({ path: 'login.json', indexedDB: true })` 存。
+
 ## 匯入真人實測或 AI 的觀察
 
 用 `--import notes.json` 合併進同一份報告。這些觀察只會提醒，不會擋提交；如果和規則檢查指到同一個元素，就會排到前面。
@@ -182,6 +199,8 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 | `reloadPerScheme` | `false` | 深淺色預設在同一頁切換；產品只在載入時判斷深淺色的話，設 `true` |
 | `blockExternal` | `false` | 擋掉所有對外連線 |
 | `errorStorageKey` | 無 | 產品把錯誤記在 localStorage 的哪個 key |
+| `watchHosts` | 無 | 也要回報哪些外部主機的錯誤，例如 `[api.example.com]`。沒列的不看；不能和 `blockExternal` 一起用 |
+| `storageState` | 無 | 登入狀態檔的位置，見[檢查登入後的畫面](#檢查登入後的畫面) |
 | `lighthouse` | 80 分、2500 ms、0.1 | `minPerformance`、`maxLcpMs`、`maxCls`、`runs`、`path`；設 `false` 關閉 |
 
 ## 常見問題
@@ -197,6 +216,7 @@ node bin/uxcheck.mjs baseline -c ../dailyRecord/uxcheck.yml --from results.json
 
 - 「不直覺」只能靠規則間接判斷，或由 AI 模擬感想，仍然需要找人實測。
 - 自動規則只抓得到一部分無障礙問題，請另外試鍵盤和螢幕報讀器。
+- 速度檢查不會帶登入狀態，量到的是沒登入時的畫面。
 - 尚未支援 Android 和 iOS App。
 - push 後的紅燈不會阻止合併；要真的擋下，需開 PR 並設定分支保護。
 
